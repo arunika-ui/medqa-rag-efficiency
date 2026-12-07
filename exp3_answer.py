@@ -11,19 +11,21 @@ rng = np.random.default_rng(0)
 qs = load_questions(SPLIT)
 gold = np.array([LETTERS.index(q["answer_idx"]) for q in qs])
 step = np.array([q["meta_info"] for q in qs])
-rows, preds = [], {}
+rows, preds, exp_preds = [], {}, {}
 
 
 def pick(scores):
     s = np.asarray(scores, float); best = np.flatnonzero(s == s.max())
-    return int(rng.choice(best)), len(best) > 1
+    return int(rng.choice(best)), len(best) > 1, best  # best = all tied top options (for tie-aware accuracy)
 
 
 def record(name, pred_ties, **info):
     p = np.array([x[0] for x in pred_ties]); ties = np.mean([x[1] for x in pred_ties])
     c = p == gold; preds[name] = c.tolist()
-    m, lo, hi = boot_ci(c)
-    rows.append({"config": name, "acc": m, "ci_lo": lo, "ci_hi": hi, "tie_rate": ties,
+    # tie-aware expected accuracy: 1/|tied| credit when the gold option is among the tied best (removes tie-break luck)
+    e = np.array([(g in x[2]) / len(x[2]) for x, g in zip(pred_ties, gold)]); exp_preds[name] = e.tolist()
+    m, lo, hi = boot_ci(c); em, elo, ehi = boot_ci(e)
+    rows.append({"config": name, "acc": m, "ci_lo": lo, "ci_hi": hi, "exp_acc": em, "exp_ci_lo": elo, "exp_ci_hi": ehi, "tie_rate": ties,
                  "acc_step1": c[step == "step1"].mean(), "acc_step23": c[step != "step1"].mean(), **info})
     print(f"{name:55s} acc={m:.4f} [{lo:.3f},{hi:.3f}] ties={ties:.2f}", {k: v for k, v in info.items()}, flush=True)
 
@@ -55,7 +57,7 @@ for tag in ["c512", "c256", "c1024"]:
 
     if tag == "c512":
         # --- no-retrieval baselines
-        record("random", [(int(rng.integers(4)), False) for _ in qs], family="baseline", calls=0, ctx_words=0)
+        record("random", [(int(rng.integers(4)), False, np.arange(4)) for _ in qs], family="baseline", calls=0, ctx_words=0)
         record("longest option", [pick([len(v) for v in q["options"].values()]) for q in qs], family="baseline", calls=0, ctx_words=0)
         dfreq = np.bincount(bm.raw_tf.indices, minlength=len(idf))
         record("corpus-frequency prior", [pick([dfreq[t].mean() if len(t) else 0 for t in OT[i]]) for i in range(len(qs))], family="baseline", calls=0, ctx_words=0)
@@ -127,3 +129,4 @@ for tag in ["c512", "c256", "c1024"]:
 
 pd.DataFrame(rows).to_csv(f"{ROOT}/results/e3_answer_{SPLIT}.csv", index=False)
 json.dump(preds, open(f"{ROOT}/results/e3_preds_{SPLIT}.json", "w"))
+json.dump(exp_preds, open(f"{ROOT}/results/e3_exppreds_{SPLIT}.json", "w"))

@@ -1,5 +1,7 @@
 # Stage 1 results: retrieval-stage study (no LLM)
 
+> **Note (15 Oct 2026):** accuracies in this file use random tie-breaking (the first analysis). The paper reports **tie-free** accuracy, which removes tie-break luck: see `results/tieaware_test.csv` and the README. Relevance-label results in this file use pass-1 labels; the paper uses `label/labels_final.txt` (two blind passes, κ = 0.82, majority vote).
+
 **Setup**
 - **Corpus:** the 18 English MedQA textbooks, 12.85M words, split into word-window chunks of about 256, 512 or 1,024 tokens with 12.5% overlap. That gives 76,507, 38,255 and 19,131 chunks.
 - **Questions:** MedQA-US, 4-option version. Dev has 1,272 questions and is used for all selection. Test has 1,273 and was run once, on configurations fixed on dev.

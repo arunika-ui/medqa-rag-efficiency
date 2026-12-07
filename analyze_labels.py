@@ -6,7 +6,10 @@ from lib import load_questions, load_chunks, norm, ROOT, boot_ci
 
 meta = json.load(open(f"{ROOT}/label/meta.json"))
 lab = {}
-for l in open(f"{ROOT}/label/labels.txt"):
+import sys
+LABELS = sys.argv[1] if len(sys.argv) > 1 else f"{ROOT}/label/labels_final.txt"
+TAG = sys.argv[2] if len(sys.argv) > 2 else "final"
+for l in open(LABELS):
     q, c, g = map(int, l.split()); lab[(q, c)] = g
 qs = load_questions("dev"); chunks = load_chunks("c512"); nt = {}
 
@@ -53,5 +56,5 @@ from lib import mcnemar
 w = p.pivot(index="qid", columns="retriever", values="Hit@3(=2)").astype(bool)
 for a, b in [("bm25:q+opts", "bm25:q"), ("bm25:q+opts", "lsa:q+opts")]:
     print(a, "vs", b, "McNemar (n01,n10,p):", mcnemar(w[a], w[b]))
-pd.DataFrame(out).to_csv(f"{ROOT}/results/labelled_subset_metrics.csv", index=False)
-p.to_csv(f"{ROOT}/results/labelled_subset_perquestion.csv", index=False)
+pd.DataFrame(out).to_csv(f"{ROOT}/results/labelled_subset_metrics_{TAG}.csv", index=False)
+p.to_csv(f"{ROOT}/results/labelled_subset_perquestion_{TAG}.csv", index=False)
