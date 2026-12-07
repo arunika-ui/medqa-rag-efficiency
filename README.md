@@ -34,23 +34,28 @@ search alone. A **random-passages control** shows whether retrieval helps beyond
 
 ## Main results
 
-Test set, n = 1,273, chance = 25%. Full table: [`results/main_table.txt`](results/main_table.txt).
+Test set, n = 1,273, chance = 25%. Accuracy is **tie-free**: when two or more options tie for the best score, the
+question gets 1/n credit if the right answer is among the n tied options (this removes random tie-break luck).
+Full table: [`results/tieaware_test.csv`](results/tieaware_test.csv).
 
 | Configuration | Test accuracy | vs. random passages (Holm) |
 | --- | --- | --- |
-| Random passages (control) | 25.6% | — |
-| BM25, question only | 27.1% | p = 1.0, no better than the control |
-| BM25, question + answer options | **31.2%** | p = 0.017 |
-| BM25, MetaMap phrases + options | 32.4% | p = 0.002 |
-| Hybrid BM25 + LSA fusion | 32.1% | p = 0.004 |
-| Per-option scoring (each option scored with its own search) | **33.9%** | p < 0.001 |
+| Random passages (control) | 24.2% | — |
+| BM25, question only | 27.1% | p = 0.16, no better than the control |
+| BM25, question + answer options | **31.4%** | p < 0.001 |
+| BM25, MetaMap phrases + options | 31.3% | p < 0.001 |
+| Hybrid BM25 + LSA fusion | 31.3% | p < 0.001 |
+| Per-option scoring (each option scored with its own search) | **34.4%** | p < 0.001 |
 
 - **Putting the answer options into the search** is the change that makes retrieval useful.
-- **Hybrid search and multi-query fusion** did not beat plain BM25; multi-query fusion was worse (28.7%, p = 0.03).
-- **Dropping the weakest 60%** of retrieved text cost no accuracy.
+- **Hybrid search, MetaMap phrases and score weighting** did not beat plain BM25; **multi-query fusion** was worse (29.0%, p = 0.012). Per-option scoring was better (p = 0.015).
+- **Dropping the weakest 60%** of retrieved text cost no accuracy (31.9% vs. 32.1%).
 - **HNSW** index: about **18× faster** than exact search with almost no loss; **IVF-PQ** is **15× smaller**.
-- **Coverage is the limit.** On 60 hand-checked dev questions, even three search methods combined found a
-  passage that fully supports the answer for under half of them.
+- **Coverage is the limit.** On 60 dev questions (398 passages, LLM-graded in two blind passes, Cohen's κ = 0.82),
+  even three search methods combined found a passage that fully supports the answer for only 45% of them.
+
+Older files (`results/main_table.*`, `RESULTS.md`) report accuracy with random tie-breaking; the paper and this
+table use tie-free accuracy. The per-question predictions are identical in both.
 
 ![Test accuracy](figures/fig1_test_accuracy.png)
 
@@ -69,10 +74,13 @@ Test set, n = 1,273, chance = 25%. Full table: [`results/main_table.txt`](result
 | `exp1_sparse.py` | BM25 experiments: query wording, chunk size, k1 × b parameter grid |
 | `exp2_dense_index.py` | LSA dense retrieval, FAISS index comparison (Flat, HNSW, IVF, IVF-PQ), similarity metrics |
 | `exp3_answer.py` | End-to-end accuracy with the evidence reader, all configurations, dev and test |
-| `analyze.py` | Main results table and significance tests |
+| `analyze.py` | Results table with random tie-breaking (first analysis) |
+| `analyze_tiefree.py` | Final results table: tie-free accuracy, bootstrap CIs, permutation tests, Holm correction |
 | `analyze_labels.py` | Relevance-label metrics (P@3, Hit@3, MRR, nDCG) |
-| `figures.py` | Paper figures |
-| `label/` | Relevance grades (`labels.txt`: question, chunk, grade 0/1/2) and which retriever returned each chunk (`meta.json`). The grading sheets are not included because they contain textbook text |
+| `figures_v2.py` | Paper figures (tie-free accuracy) |
+| `demo/app.py`, `demo/engine.py` | Demo app (Streamlit) and the search engine it uses, identical to the experiments |
+| `audit_paper.py` | Re-computes every number in the paper from `results/` and checks the LaTeX source (`python audit_paper.py main.tex`) |
+| `label/` | Relevance grades 0/1/2 per (question, chunk): `labels.txt` (pass 1), `labels_pass2.txt` (blind pass 2), `labels_adjudication.txt` (third grade for the 35 disagreements), `labels_final.txt` (majority vote, used in the paper); `meta.json` says which retriever returned each chunk. Grading sheets are not included because they contain textbook text |
 | `results/` | All result CSV/JSON/log files (chunk IDs only, no textbook text) |
 | `RESULTS.md` | Written summary of every experiment |
 | `stage2_llm.py`, `analyze_stage2.py`, `stage2_colab.ipynb` | Next stage: a real LLM reader (Qwen2.5-3B on a free Colab GPU, or any OpenAI-compatible API). Implemented, not run yet |
@@ -92,6 +100,26 @@ export MEDQA_DIR=/path/to/data_clean
 
 Never commit `data/`, chunk files or textbook text. The `.gitignore` excludes them.
 
+## Demo app
+
+A small Streamlit app lets you try the search on any MedQA question (or one you type), change the
+search settings, and see the retrieved passages and the answer the evidence selector picks. A second tab
+re-runs all settings live on the test questions, so the results can be checked during a presentation.
+
+```bash
+pip install -r requirements.txt
+export MEDQA_DIR=/path/to/data_clean
+python prep.py                  # once: builds the textbook chunks
+streamlit run demo/app.py       # opens in the browser; the first start builds the index (about a minute)
+```
+
+`python demo/engine.py --check` re-runs four settings on all 1,273 test questions and confirms the demo gives
+exactly the paper's numbers (27.1%, 31.4%, 31.9%, 34.4%).
+
+| Try a question | Compare settings live |
+| --- | --- |
+| ![Demo: try a question](docs/demo_try.png) | ![Demo: compare settings](docs/demo_compare.png) |
+
 ## How to run
 
 ```bash
@@ -101,7 +129,7 @@ export MEDQA_DIR=/path/to/data_clean
 python prep.py && python leakage.py
 python exp1_sparse.py && python exp2_dense_index.py
 python exp3_answer.py dev 1.5 0.75 && python exp3_answer.py test 1.5 0.75
-python analyze.py && python figures.py
+python analyze_tiefree.py && python analyze_labels.py && python figures_v2.py
 ```
 
 Stage 2 (LLM reader): open `stage2_colab.ipynb` in Google Colab.
@@ -109,12 +137,13 @@ Stage 2 (LLM reader): open `stage2_colab.ipynb` in Google Colab.
 ## Status
 
 - **Retrieval study:** complete.
+- **Demo app:** working (`streamlit run demo/app.py`).
 - **LLM stage:** implemented, not yet run.
 - **Paper:** under review.
 
 ## Use of AI tools
 
-AI tools assisted with writing the code and with grading the relevance labels.
+AI tools (Anthropic Claude) assisted with writing the code, with grading the relevance labels (two blind LLM passes plus a third grade for disagreements; no human annotator), and with drafting the paper. Every number in the paper is re-computed from `results/` by `audit_paper.py`.
 
 ## Citation
 
