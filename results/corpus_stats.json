@@ -1,0 +1,26 @@
+{
+ "books": {
+  "Anatomy_Gray": 352200,
+  "Biochemistry_Lippincott": 203998,
+  "Cell_Biology_Alberts": 754863,
+  "First_Aid_Step1": 89908,
+  "First_Aid_Step2": 146337,
+  "Gynecology_Novak": 816205,
+  "Histology_Ross": 462808,
+  "Immunology_Janeway": 498650,
+  "InternalMed_Harrison": 3206314,
+  "Neurology_Adams": 1266188,
+  "Obstentrics_Williams": 958801,
+  "Pathology_Robbins": 453577,
+  "Pathoma_Husain": 57413,
+  "Pediatrics_Nelson": 425380,
+  "Pharmacology_Katzung": 730734,
+  "Physiology_Levy": 408117,
+  "Psichiatry_DSM-5": 418604,
+  "Surgery_Schwartz": 1601640
+ },
+ "total_words": 12851737,
+ "c256": 76507,
+ "c512": 38255,
+ "c1024": 19131
+}
